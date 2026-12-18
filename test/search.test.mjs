@@ -25,6 +25,7 @@ test('seed preserves all original records and FTS count',()=>{
   assert.equal(count,1410); // Fixture = current repository snapshot
   assert.equal(db.prepare('SELECT COUNT(*) n FROM document_fts').get().n,count);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance'").get().n,1153);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance' AND source_url='https://laws.e-gov.go.jp/law/326M50000800067'").get().n,1153);
 });
 test('health and no binding',async()=>{
   assert.equal((await call('/api/health'))[0],200);

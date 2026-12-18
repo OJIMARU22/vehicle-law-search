@@ -9,6 +9,7 @@ from pathlib import Path
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+from law_sources import official_id
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE='https://laws.e-gov.go.jp/api/1/lawdata/'
@@ -39,13 +40,15 @@ def parse(data, old):
     lawbody=law.find('LawBody')
     assert lawbody is not None, 'missing LawBody'
     lawname=text(lawbody.find('LawTitle'))
-    assert lawname and lawname==old['lawName'], 'law title mismatch'
+    assert lawname and lawname==old['lawName'], f"law title mismatch: {old['lawId']} wanted={old['lawName']} got={lawname!r}"
     rows=[]
     blocks=[b for b in lawbody if b.tag in ('MainProvision','SupplProvision')]
     assert any(b.tag=='MainProvision' for b in blocks), 'missing main provision'
     for i,block in enumerate(blocks):
         section='本文' if block.tag=='MainProvision' else '附則 '+str(i)+' '+text(block.find('SupplProvisionLabel'))+' '+block.attrib.get('AmendLawNum','')
         for a in block.iter('Article'):
+            if a.attrib.get('Delete','').lower()=='true' or a.attrib.get('Hide','').lower()=='true':
+                continue
             title=text(a.find('ArticleCaption'))
             ref=text(a.find('ArticleTitle')) or a.attrib.get('Num','')
             paragraphs=[]
@@ -68,13 +71,14 @@ def main():
     now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9))).date().isoformat()
     collected=[];report=[];raw={}
     for old in baseline['laws']:
-        data=download(old['lawId'])
-        candidate,digest=parse(data,old)
+        corrected={**old,'lawId':official_id(old)}
+        data=download(corrected['lawId'])
+        candidate,digest=parse(data,corrected)
         candidate['sourceDate']=now
-        collected.append(candidate);raw[old['lawId']]=data
+        collected.append(candidate);raw[corrected['lawId']]=data
         prior={hashlib.sha256(a['content'].encode()).hexdigest() for a in old['articles']}
         current={hashlib.sha256(a['content'].encode()).hexdigest() for a in candidate['articles']}
-        report.append({'lawId':old['lawId'],'lawName':old['lawName'],'existingArticles':len(old['articles']),
+        report.append({'lawId':corrected['lawId'],'legacyLawId':old['lawId'],'lawName':old['lawName'],'existingArticles':len(old['articles']),
           'candidateArticles':len(candidate['articles']),'candidateXmlSha256':digest,
           'matchingTextHashes':len(prior&current),'newOrChangedTextHashes':len(current-prior),
           'warning':'抽出形式が異なるため、ハッシュ差分は改正件数ではありません。現行法令の取得日であり、個別の施行日ではありません。'})

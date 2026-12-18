@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import unicodedata
+from law_sources import official_id
 
 ROOT = Path(__file__).resolve().parents[1]
 def norm(s):
@@ -32,6 +33,9 @@ def build(laws_file, out):
     assert l['laws'] and p['standards'] and p['details'] and raw['synonyms']
     for law in l['laws']:
         assert re.fullmatch(r'[A-Z0-9]{15}',law['lawId']),law['lawId']
+        law_id=official_id(law)
+        if law_id!=law['lawId']:
+            warnings.append(f"{law['lawName']}: 旧法令ID {law['lawId']} を公式ID {law_id} に補正。既存本文は原典照合が必要。")
         articles=law['articles']
         assert articles
         counts=collections.Counter(a['articleNumber'] for a in articles)
@@ -42,9 +46,9 @@ def build(laws_file, out):
             duplicate=counts[ref]>1 and not section
             note='同番号の条文が複数あります。附則等の区別・適用関係は原典で確認してください。' if duplicate else None
             # Source excerpt duplicates are kept, never overwritten.
-            key=f"law:{law['lawId']}:{ref}:{seen[ref]}"
+            key=f"law:{law_id}:{ref}:{seen[ref]}"
             add(key,'law' if law['lawType']=='法律' else 'ordinance',law['lawName'],ref,a.get('title',''),a['content'],
-                'https://laws.e-gov.go.jp/law/'+law['lawId'],law.get('sourceDate') or l.get('lastUpdated'),section,note)
+                'https://laws.e-gov.go.jp/law/'+law_id,law.get('sourceDate') or l.get('lastUpdated'),section,note)
         if any(v>1 for v in counts.values()):
             warnings.append(f"{law['lawName']}: 同番号を含む条文 {len(articles)}件（番号の種類 {len(counts)}）。原典で本文・附則を確認。")
     metadata={item['id']:item for key in ('details','appendices') for item in meta.get(key,[])}
@@ -65,7 +69,7 @@ def build(laws_file, out):
     else:
         warnings.append('e-Gov現行XMLからの抽出です。添付図表・施行履歴は原典をご確認ください。')
     ids=[r[0] for r in records]; assert len(ids)==len(set(ids)), 'duplicate record ID'
-    snap=hashlib.sha256(json.dumps(['schema1',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+    snap=hashlib.sha256(json.dumps(['schema2',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
     f=out.open('w',encoding='utf-8')
     def emit(statement):
         if len(statement.encode())>99000: raise ValueError('SQL statement exceeds D1 limit')
