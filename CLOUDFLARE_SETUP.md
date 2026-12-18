@@ -32,6 +32,8 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
 - `Seed preview D1` は、開発ブランチに明示的な `[seed-preview]` コミットを入れた時だけ起動（default branchに含まれる場合は手動実行も可）。本番ブランチや他のDBに投入しない。秘密情報が未設定ならエラーで中止。
 - 投入後に Active Snapshot の件数とプレビュー /api/health を確認。初回投入だけならトークンをCloudflare側で失効させ、GitHub Secretsから削除するのがおすすめ。
 
+初回投入の承認後は開発ブランチの Actions 実行結果（Import only preview database の SELECT）を確認し、成功後にプレビューの動作確認へ進む。
+
 ## 4. 確認
 - preview の /api/health が JSON で ok:true と document_count 相当の documents:1410 を返す。
 - /dynamic.html を開いてヘッドライト、車高、マフラー、ブレーキを検索。種類を変更して絞り込み、詳細を開いて原典リンクを確認。
