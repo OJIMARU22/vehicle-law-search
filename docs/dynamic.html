@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>法令検索 | 動的検索プレビュー</title>
+  <link rel="stylesheet" href="css/dynamic.css">
+  <script type="module" src="js/dynamic.mjs"></script>
+</head>
+<body>
+  <header class="mast"><div class="wrap mast-inner"><div><span class="brand">VEHICLE LAW SEARCH</span><h1>自動車保安基準検索</h1></div><a class="legacy" href="./">従来の検索へ</a></div></header>
+  <main class="wrap">
+    <section class="search-panel" aria-labelledby="search-title">
+      <p class="eyebrow">開発版・動的検索</p>
+      <h2 id="search-title">調べたい基準を検索</h2>
+      <form id="search-form">
+        <label class="sr-only" for="q">検索キーワード</label>
+        <div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：ヘッドライトの高さ、車高、マフラー"><button type="submit">検索</button></div>
+        <div class="controls"><label for="type">資料の種類</label><select id="type" name="type">
+          <option value="all">すべて</option><option value="law">法律</option><option value="ordinance">省令（条文）</option>
+          <option value="standard">保安基準（PDF）</option><option value="detail">細目告示</option><option value="appendix">別添</option><option value="other">その他</option>
+        </select></div>
+      </form>
+      <div class="quick" aria-label="検索例"><span>検索例</span><button data-query="ヘッドライトの高さ">ヘッドライトの高さ</button><button data-query="車高">車高</button><button data-query="マフラー">マフラー</button><button data-query="ブレーキ">ブレーキ</button></div>
+      <p class="help">スペース区切りはAND、ORはどちらかの語。同義語にも対応します。</p>
+    </section>
+    <div id="status" class="status" role="status" aria-live="polite">検索データを確認しています…</div>
+    <details id="coverage" class="coverage" hidden><summary>収録データ・注意事項</summary><ul id="warnings"></ul></details>
+    <section aria-labelledby="result-heading">
+      <div class="result-head"><h2 id="result-heading">検索結果</h2><span id="result-count" aria-live="polite"></span></div>
+      <div id="interpreted" class="help" hidden></div>
+      <div id="results"></div>
+      <nav id="pagination" class="pagination" aria-label="検索結果のページ" hidden><button id="prev" type="button">前へ</button><span id="page-number"></span><button id="next" type="button">次へ</button></nav>
+    </section>
+    <footer>情報は参考です。適用条件・施行日・図表等は公式の原典で確認してください。<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener noreferrer">e-Gov法令検索</a></footer>
+  </main>
+  <dialog id="dialog"><div class="dialog-top"><h2 id="doc-title">資料詳細</h2><button id="close" type="button" aria-label="閉じる">閉じる</button></div><div id="doc-meta" class="help"></div><div id="doc-source"></div><p id="doc-note" class="note"></p><pre id="doc-body"></pre></dialog>
+</body>
+</html>

@@ -1,0 +1,45 @@
+name: Dynamic search preview
+on:
+  push:
+    branches: [feature/dynamic-search-foundation]
+  pull_request:
+    paths: ['lib/**','functions/**','scripts/**','test/**','migrations/**','data/**','docs/dynamic.html','docs/js/dynamic.mjs','docs/css/dynamic.css','.github/workflows/dynamic-preview.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 20 * * *'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build existing search dataset
+        run: python3 scripts/seed.py --out /tmp/vehicle-seed.sql
+      - name: Verify search and XML parsing
+        run: |
+          node --test test/search.test.mjs
+          python3 -m unittest discover -s test -p 'test_*.py'
+          node --check docs/js/dynamic.mjs
+      - name: Downloadable D1 seed for authorized admin
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-seed
+          path: /tmp/vehicle-seed.sql
+          retention-days: 7
+  egov-review:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch official XML and create review report
+        run: python3 scripts/check_egov.py --out egov-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: egov-review
+          path: egov-review/
+          retention-days: 7
