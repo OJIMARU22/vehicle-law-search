@@ -1,0 +1,111 @@
+"""Build a deterministic SQL snapshot from existing repo data; does not contact Cloudflare."""
+import argparse
+import collections
+import hashlib
+import json
+from pathlib import Path
+import re
+import unicodedata
+
+ROOT = Path(__file__).resolve().parents[1]
+def norm(s):
+    return re.sub(r'\s+', '', unicodedata.normalize('NFKC', s).lower())
+
+def sql(s):
+    if s is None: return 'NULL'
+    if isinstance(s, int): return str(s)
+    if '\x00' in s: raise ValueError('NUL in source')
+    return "'" + s.replace("'", "''") + "'"
+
+def read(path): return json.loads(path.read_text(encoding='utf-8'))
+def shorturl(url):
+    return url if isinstance(url,str) and re.fullmatch(r'https://(?:www\.)?mlit\.go\.jp/[^\s<>"\']+', url) else None
+
+def build(laws_file, out):
+    raw = {k: read(p) for k,p in {'laws':laws_file,'pdf':ROOT/'data/pdf_content.json',
+        'meta':ROOT/'data/pdf_metadata.json','synonyms':ROOT/'data/synonyms.json'}.items()}
+    records=[]; warnings=[]
+    def add(id,kind,source,ref,title,body,url,date,section,note,keywords=''):
+        assert isinstance(body,str) and body.strip(), (id, 'missing text')
+        records.append((id,kind,source,ref,title or '',body,url,date,section,note,keywords))
+    l=raw['laws']; p=raw['pdf']; meta=raw['meta']
+    assert l['laws'] and p['standards'] and p['details'] and raw['synonyms']
+    for law in l['laws']:
+        assert re.fullmatch(r'[A-Z0-9]{15}',law['lawId']),law['lawId']
+        articles=law['articles']
+        assert articles
+        counts=collections.Counter(a['articleNumber'] for a in articles)
+        seen=collections.Counter()
+        for a in articles:
+            ref=a['articleNumber']; seen[ref]+=1
+            section=a.get('section')
+            duplicate=counts[ref]>1 and not section
+            note='同番号の条文が複数あります。附則等の区別・適用関係は原典で確認してください。' if duplicate else None
+            # Source excerpt duplicates are kept, never overwritten.
+            key=f"law:{law['lawId']}:{ref}:{seen[ref]}"
+            add(key,'law' if law['lawType']=='法律' else 'ordinance',law['lawName'],ref,a.get('title',''),a['content'],
+                'https://laws.e-gov.go.jp/law/'+law['lawId'],law.get('sourceDate') or l.get('lastUpdated'),section,note)
+        if any(v>1 for v in counts.values()):
+            warnings.append(f"{law['lawName']}: 同番号を含む条文 {len(articles)}件（番号の種類 {len(counts)}）。原典で本文・附則を確認。")
+    metadata={item['id']:item for key in ('details','appendices') for item in meta.get(key,[])}
+    truncated=0
+    for group,kind,label in [('standards','standard','保安基準（PDF）'),('details','detail','細目告示'),('appendices','appendix','別添'),('other','other','その他資料')]:
+        for pdf in p.get(group,[]):
+            pid=pdf['id']; body=pdf['content']
+            url=shorturl(metadata.get(pid,{}).get('url'))
+            if not url and re.fullmatch(r'[SHB][0-9]+(?:-[0-9]+)*',pid):
+                url='https://www.mlit.go.jp/jidosha/content/'+pid+'.pdf'
+            cut=pdf.get('fullTextLength',len(body))>len(body)
+            truncated+=cut
+            note='既存PDF抽出テキストの一部です。全文・図表は原典で確認してください。' if cut else 'PDF抽出テキストです。図表・適用時期は原典で確認してください。'
+            add(f'pdf:{kind}:{pid}',kind,label,pid,pdf.get('title',''),body,url,p.get('lastUpdated'),None,note,' '.join(pdf.get('keywords',[])))
+    warnings.append(f'PDF本文が途中までの資料: {truncated}件。別添・審査事務規程を網羅していません。')
+    if not l.get('sourceKind'):
+        warnings.append('既存の道路運送車両法は抜粋です。法令・PDFの収録データ日付は施行日ではありません。')
+    else:
+        warnings.append('e-Gov現行XMLからの抽出です。添付図表・施行履歴は原典をご確認ください。')
+    ids=[r[0] for r in records]; assert len(ids)==len(set(ids)), 'duplicate record ID'
+    snap=hashlib.sha256(json.dumps(['schema1',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+    f=out.open('w',encoding='utf-8')
+    def emit(statement):
+        if len(statement.encode())>99000: raise ValueError('SQL statement exceeds D1 limit')
+        f.write(statement+';\n')
+    # Repeating the same snapshot is safe; no deletion of current or past datasets.
+    f.write((ROOT/'migrations/0001_search.sql').read_text(encoding='utf-8')+'\n')
+    for id,kind,source,ref,title,body,url,date,section,note,kw in records:
+        st=norm(' '.join([title,source,ref,section or '',body,kw]))
+        values=[snap,id,kind,source,ref,title,url,date,section,note,norm(title+' '+ref),norm(kw)]
+        cols='snapshot_id,id,kind,source_name,ref,title,source_url,source_date,section,note,search_title,search_keywords'
+        emit(f"INSERT OR IGNORE INTO documents({cols}) VALUES({','.join(map(sql,values))})")
+        # Keep large text fields separate to respect D1's 100KB statement limit.
+        where=f'snapshot_id={sql(snap)} AND id={sql(id)}'
+        for column,value in [('body',body),('search_text',st)]:
+            # Split by UTF-8 bytes, not characters; append in bounded statements.
+            chunks=[]; chunk=[]; size=0
+            for ch in value:
+                n=len(ch.encode())+(1 if ch=="'" else 0)
+                if size+n>70000:
+                    chunks.append(''.join(chunk)); chunk=[]; size=0
+                chunk.append(ch); size+=n
+            chunks.append(''.join(chunk))
+            for i,part in enumerate(chunks):
+                expression=(column+' || ' if i else '')+sql(part)
+                emit(f'UPDATE documents SET {column}={expression} WHERE {where}')
+    emit(f"INSERT OR REPLACE INTO document_fts(rowid,search_text) SELECT rowid,search_text FROM documents WHERE snapshot_id={sql(snap)}")
+    vals=[snap,l.get('lastUpdated') or '',p.get('lastUpdated') or '',len(records),
+          json.dumps(raw['synonyms'],ensure_ascii=False),json.dumps(warnings,ensure_ascii=False)]
+    emit(f"INSERT OR REPLACE INTO snapshots VALUES({','.join(map(sql,vals))})")
+    # Guard activation by the expected record and indexed record counts.
+    emit(f"""INSERT INTO active_snapshot(singleton,snapshot_id)
+    SELECT 1,{sql(snap)} WHERE (SELECT COUNT(*) FROM documents WHERE snapshot_id={sql(snap)} AND body<>'' AND search_text<>'')={len(records)}
+    AND (SELECT COUNT(*) FROM document_fts JOIN documents d ON d.rowid=document_fts.rowid WHERE d.snapshot_id={sql(snap)})={len(records)}
+    ON CONFLICT(singleton) DO UPDATE SET snapshot_id=excluded.snapshot_id""")
+    f.close()
+    print(json.dumps({'snapshot':snap,'documents':len(records),'kinds':dict(collections.Counter(r[1] for r in records)),'warnings':warnings},ensure_ascii=False))
+    return snap
+
+if __name__=='__main__':
+    a=argparse.ArgumentParser()
+    a.add_argument('--laws',type=Path,default=ROOT/'data/laws.json')
+    a.add_argument('--out',type=Path,default=Path('seed.sql'))
+    args=a.parse_args(); build(args.laws,args.out)
