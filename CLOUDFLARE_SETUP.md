@@ -26,6 +26,12 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
 
 初回データは 1,410 件（法令 1,160 件、PDF 250 件）。最後の SELECT が 1 行返ることを確認。別のアカウント・本番 DB に投入しないこと。大量ファイルは D1 ダッシュボードのコンソールへ貼らず CLI を使用する。GitHub Actions の d1-seed artifact から seed.sql を取得してもよい。
 
+## 3b. スマートフォンから GitHub Actions で初回投入
+- Cloudflare Dashboard の API Tokens でカスタムトークンを作成。権限は Account > D1 > Edit、自分の Cloudflare アカウントのみ、短い有効期限を設定。他の権限は追加しない。
+- GitHub のリポジトリ Settings > Secrets and variables > Actions > New repository secret で `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。値をチャット、ソース、コミット、Issueに貼らない。
+- `Seed preview D1` は、開発ブランチに明示的な `[seed-preview]` コミットを入れた時だけ起動（default branchに含まれる場合は手動実行も可）。本番ブランチや他のDBに投入しない。秘密情報が未設定ならエラーで中止。
+- 投入後に Active Snapshot の件数とプレビュー /api/health を確認。初回投入だけならトークンをCloudflare側で失効させ、GitHub Secretsから削除するのがおすすめ。
+
 ## 4. 確認
 - preview の /api/health が JSON で ok:true と document_count 相当の documents:1410 を返す。
 - /dynamic.html を開いてヘッドライト、車高、マフラー、ブレーキを検索。種類を変更して絞り込み、詳細を開いて原典リンクを確認。
