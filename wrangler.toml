@@ -1,0 +1,9 @@
+# Cloudflare Pages preview configuration; production database intentionally unset.
+name = "vehicle-law-search"
+pages_build_output_dir = "./docs"
+compatibility_date = "2026-12-18"
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "vehicle-law-search-preview"
+database_id = "c51fa2cc-2bab-451f-93ed-6fcbfe64358f"
