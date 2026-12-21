@@ -12,6 +12,7 @@ def check(manifest, payload, active=False):
     assert row['declared']==manifest['documents']==row['documents']==row['with_text']==row['indexed'], ('record count mismatch',row)
     assert json.loads(row['kinds'])==manifest['kinds'], ('kind mismatch',row)
     assert row['incorrect_laws']==0, 'unexpected law source'
+    assert row['incorrect_inspection']==0, 'unexpected inspection source'
     if active: assert row['active']==manifest['snapshot'], 'activation did not take effect'
     print(json.dumps({'verified':True,'active':row['active'],'snapshot':manifest['snapshot'],'documents':row['documents'],'kinds':manifest['kinds']},ensure_ascii=False))
 
@@ -27,6 +28,7 @@ def query(m):
        (kind='law' AND id LIKE 'law:326AC0000000185:%' AND source_url='https://laws.e-gov.go.jp/law/326AC0000000185') OR
        (kind='ordinance' AND id LIKE 'law:326M50000800067:%' AND source_url='https://laws.e-gov.go.jp/law/326M50000800067')
     )) AS incorrect_laws,
+    (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND kind='inspection' AND NOT (id LIKE 'naltec:%' AND source_url LIKE 'https://www.naltec.go.jp/publication/regulation/%.pdf')) AS incorrect_inspection,
     (SELECT snapshot_id FROM active_snapshot WHERE singleton=1) AS active"""
 
 if __name__=='__main__':

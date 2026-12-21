@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import unicodedata
 from law_sources import official_id
+from check_naltec import pdf_url,SOURCE
 
 ROOT = Path(__file__).resolve().parents[1]
 def norm(s):
@@ -22,9 +23,10 @@ def read(path): return json.loads(path.read_text(encoding='utf-8'))
 def shorturl(url):
     return url if isinstance(url,str) and re.fullmatch(r'https://(?:www\.)?mlit\.go\.jp/[^\s<>"\']+', url) else None
 
-def build(laws_file, out, activation_out=None, manifest_out=None):
+def build(laws_file, out, activation_out=None, manifest_out=None, naltec_file=None):
     raw = {k: read(p) for k,p in {'laws':laws_file,'pdf':ROOT/'data/pdf_content.json',
         'meta':ROOT/'data/pdf_metadata.json','synonyms':ROOT/'data/synonyms.json'}.items()}
+    if naltec_file: raw['naltec']=read(naltec_file)
     records=[]; warnings=[]
     def add(id,kind,source,ref,title,body,url,date,section,note,keywords=''):
         assert isinstance(body,str) and body.strip(), (id, 'missing text')
@@ -35,7 +37,7 @@ def build(laws_file, out, activation_out=None, manifest_out=None):
         assert re.fullmatch(r'[A-Z0-9]{15}',law['lawId']),law['lawId']
         law_id=official_id(law)
         if law_id!=law['lawId']:
-            warnings.append(f"{law['lawName']}: 旧データ {len(law['articles'])}件を除外（法令ID {law['lawId']} と公式ID {law_id} の不一致）。")
+            warnings.append(f"{law['lawName']}: 旧データ {law.get('excludedLegacyCount',len(law['articles']))}件を除外（法令ID {law['lawId']} と公式ID {law_id} の不一致）。")
             continue
         articles=law['articles']
         assert articles
@@ -68,7 +70,20 @@ def build(laws_file, out, activation_out=None, manifest_out=None):
             truncated+=cut
             note='既存PDF抽出テキストの一部です。全文・図表は原典で確認してください。' if cut else 'PDF抽出テキストです。図表・適用時期は原典で確認してください。'
             add(f'pdf:{kind}:{pid}',kind,label,pid,pdf.get('title',''),body,url,p.get('lastUpdated'),None,note,' '.join(pdf.get('keywords',[])))
-    warnings.append(f'PDF本文が途中までの資料: {truncated}件。別添・審査事務規程を網羅していません。')
+    if naltec_file:
+        n=raw['naltec']
+        assert n['source']==SOURCE and n['mode']=='official-links-only'
+        assert sum(r['section']=='第7・8章' for r in n['entries'])>=120
+        for item in n['entries']:
+            url=pdf_url(item['url']); assert url==item['url']
+            ref=item['ref'];title=item['title'];section=item['section']
+            assert len(ref)<=64 and 0<len(title)<=160
+            # Metadata only: no NALTEC PDF is downloaded or reproduced.
+            add('naltec:'+ref,'inspection','NALTEC 審査事務規程',ref,title,
+                '審査事務規程の公式PDFへの案内です。検査方法・適用条件・数値などはリンク先で確認してください。',url,n['retrieved'],section,
+                '公式資料リンク（項目名・番号検索のみ。本文・図表は未収録）。')
+        warnings.append(f"NALTEC審査事務規程: 公式PDFリンク {len(n['entries'])}件（本文転載なし）。確認日 {n['retrieved']}。改正情報は公式サイトで確認。")
+    warnings.append(f'PDF本文が途中までの資料: {truncated}件。国交省別添・審査事務規程の本文を網羅していません。')
     if not l.get('sourceKind'):
         warnings.append('既存の道路運送車両法は抜粋です。法令・PDFの収録データ日付は施行日ではありません。')
     else:
@@ -78,7 +93,14 @@ def build(laws_file, out, activation_out=None, manifest_out=None):
             if c:
                 warnings.append(f"{law['lawName']}: 本文 {c['mainArticles']}件、附則条文 {c['supplementArticles']}件。非収録の附則独立項 {c['standaloneParagraphsNotIndexed']}件、別表等 {c['attachmentsNotIndexed']}件。")
     ids=[r[0] for r in records]; assert len(ids)==len(set(ids)), 'duplicate record ID'
-    snap=hashlib.sha256(json.dumps(['schema4-official-preview',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+    # Identical content on another retrieval day uses the same snapshot ID;
+    # daily review must not fill D1 with unchanged copies.
+    identity=json.loads(json.dumps(raw,ensure_ascii=False))
+    if l.get('sourceKind')=='egov-v1-current-review':
+        identity['laws'].pop('lastUpdated',None)
+        for law in identity['laws']['laws']: law.pop('sourceDate',None)
+    if 'naltec' in identity: identity['naltec'].pop('retrieved',None)
+    snap=hashlib.sha256(json.dumps(['schema5-official-links',identity],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
     f=out.open('w',encoding='utf-8')
     def emit(statement):
         if len(statement.encode())>99000: raise ValueError('SQL statement exceeds D1 limit')
@@ -130,4 +152,5 @@ if __name__=='__main__':
     a.add_argument('--out',type=Path,default=Path('seed.sql'))
     a.add_argument('--activation-out',type=Path,help='Write activation separately; stage import leaves active data untouched')
     a.add_argument('--manifest-out',type=Path)
-    args=a.parse_args(); build(args.laws,args.out,args.activation_out,args.manifest_out)
+    a.add_argument('--naltec',type=Path)
+    args=a.parse_args(); build(args.laws,args.out,args.activation_out,args.manifest_out,args.naltec)

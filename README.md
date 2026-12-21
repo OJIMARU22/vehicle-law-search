@@ -1,11 +1,8 @@
-# vehicle-law-search
-道路運送車両法・保安基準の検索アプリケーション | Vehicle law and safety standards search application
+# 自動車保安基準検索
+自動車の整備・検査に関係する法令と資料を探す、独立した非公式検索サービスです。
 
-## 動的検索プレビュー
-Cloudflare Pages Functions + D1 に対応した開発版です。既存の静的検索はそのまま維持します。
-- [Cloudflare初期設定・動作確認](CLOUDFLARE_SETUP.md)
-- [動的化の移行計画](DYNAMIC_MIGRATION_PLAN.md)
-- [検索API実装](lib/search-api.mjs)
-- [プレビュー画面](docs/dynamic.html)
+- 本番: https://vehicle-law-search.pages.dev/
+- 開発: https://feature-dynamic-search-found.vehicle-law-search.pages.dev/dynamic.html
+- データ・運用: [CLOUDFLARE_SETUP.md](CLOUDFLARE_SETUP.md)
 
-ローカルテスト: `python3 scripts/seed.py --out /tmp/vehicle-seed.sql` → `node --test test/search.test.mjs` → `python3 -m unittest discover -s test -p 'test_*.py'`（Node.js 24）。
+道路運送車両法・保安基準はe-Gov現行XMLの本文と条文形式の附則から抽出。国交省の既存PDFは採録日・原典リンクを表示。NALTEC審査事務規程は公式カタログの項目名・番号・PDFリンクのみを扱い、本文は転載しません。図表、別添、施行履歴、年式・車種別適用条件の完全な判定は未対応です。実務では必ず公式原典を確認してください。

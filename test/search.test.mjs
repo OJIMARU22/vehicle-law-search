@@ -49,6 +49,18 @@ test('official main articles are searchable by exact ref and source', {skip:!off
     assert.ok(d.document.body.length>10);
   }
 });
+test('NALTEC catalog is link-only and searchable', {skip:!official?.kinds.inspection},async()=>{
+  assert.ok(official.kinds.inspection>=120);
+  const [status,r]=await call('/api/search?type=inspection&q='+encodeURIComponent('最低地上高'));
+  assert.equal(status,200);
+  const hit=r.results.find(d=>d.ref==='7-3、8-3');
+  assert.ok(hit);
+  assert.equal(hit.kind,'inspection');
+  assert.match(hit.source_url,/^https:\/\/www\.naltec\.go\.jp\/publication\/regulation\/.*\.pdf$/i);
+  const [st,d]=await call('/api/document?id='+encodeURIComponent(hit.id));
+  assert.equal(st,200);assert.match(d.document.note,/本文・図表は未収録/);
+  assert.ok(d.document.body.length<180);
+});
 test('health and no binding',async()=>{
   assert.equal((await call('/api/health'))[0],200);
   assert.equal((await call('/api/health',{}))[0],503);

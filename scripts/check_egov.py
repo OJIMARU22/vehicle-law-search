@@ -113,7 +113,7 @@ def main():
         collected.append(candidate);raw[corrected['lawId']]=data
         prior={hashlib.sha256(a['content'].encode()).hexdigest() for a in old['articles']}
         current={hashlib.sha256(a['content'].encode()).hexdigest() for a in candidate['articles']}
-        report.append({'lawId':corrected['lawId'],'legacyLawId':old['lawId'],'lawName':old['lawName'],'existingArticles':len(old['articles']),
+        report.append({'lawId':corrected['lawId'],'legacyLawId':old['lawId'],'lawName':old['lawName'],'existingArticles':len(old['articles']),'excludedLegacyArticles':old.get('excludedLegacyCount',0),
           'candidateArticles':len(candidate['articles']),'coverage':candidate['coverage'],'candidateXmlSha256':digest,
           'matchingTextHashes':len(prior&current),'newOrChangedTextHashes':len(current-prior),
           'warning':'抽出形式が異なるため、ハッシュ差分は改正件数ではありません。現行法令の取得日であり、個別の施行日ではありません。'})

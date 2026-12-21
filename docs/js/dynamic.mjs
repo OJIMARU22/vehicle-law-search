@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const kindLabels={law:'法律',ordinance:'省令',standard:'保安基準 PDF',detail:'細目告示',appendix:'別添',other:'その他'};
+const kindLabels={law:'法律',ordinance:'省令',standard:'保安基準 PDF',detail:'細目告示',inspection:'審査事務規程（リンク）',appendix:'別添',other:'その他'};
 const state={page:1,request:0,detailRequest:0,controller:null,detailController:null,terms:[],submitted:null};
 const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=value;return n};
 function highlight(node,value,terms){
@@ -36,8 +36,8 @@ function safeSource(url,parent){
   if(!url)return;
   try{
     const parsed=new URL(url);
-    if(parsed.protocol!=='https:'||!['laws.e-gov.go.jp','www.mlit.go.jp','mlit.go.jp'].includes(parsed.hostname))return;
-    const a=el('a','','公式資料 ↗');a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';parent.append(a);
+    if(parsed.protocol!=='https:'||!['laws.e-gov.go.jp','www.mlit.go.jp','mlit.go.jp','www.naltec.go.jp'].includes(parsed.hostname))return;
+    const a=el('a','',parsed.hostname==='www.naltec.go.jp'?'NALTEC公式PDF ↗':'公式資料 ↗');a.href=parsed.href;a.target='_blank';a.rel='noopener noreferrer';parent.append(a);
   }catch{}
 }
 function empty(title,description){
@@ -49,7 +49,7 @@ function render(rows,snapshot,terms){
     const p=el('p');highlight(p,r.snippet,terms);
     card.append(el('span','kind kind-'+r.kind,kindLabels[r.kind]||r.kind),h,el('div','meta',r.source_name+(r.section?' / '+r.section:'')+' ｜ 採録日 '+(r.source_date||'不明')),p);
     if(r.note)card.append(el('div','note',r.note));
-    const actions=el('div','result-actions');const button=el('button','open-doc','本文・詳細を読む');button.type='button';button.addEventListener('click',()=>openDetail(r,snapshot,terms));actions.append(button);safeSource(r.source_url,actions);card.append(actions);$('results').append(card);
+    const actions=el('div','result-actions');const button=el('button','open-doc',r.kind==='inspection'?'資料情報を見る':'本文・詳細を読む');button.type='button';button.addEventListener('click',()=>openDetail(r,snapshot,terms));actions.append(button);safeSource(r.source_url,actions);card.append(actions);$('results').append(card);
   }
   if(!rows.length)empty('該当資料が見つかりませんでした','別のキーワード、短い語句、または「すべての資料」でお試しください。未収録資料もあるため、基準が存在しないとは限りません。');
 }
@@ -108,6 +108,7 @@ $('prev').addEventListener('click',()=>search(state.page-1,true));$('next').addE
 $('close').addEventListener('click',()=>$('dialog').close());$('dialog').addEventListener('close',()=>{++state.detailRequest;state.detailController?.abort()});
 $('clear-recent').addEventListener('click',()=>{try{localStorage.removeItem('vehicle-search-recent-v1')}catch{}drawRecent()});
 document.querySelectorAll('[data-query]').forEach(b=>b.addEventListener('click',()=>{$('q').value=b.dataset.query;updateClear();search()}));
+if(location.hostname.endsWith('.vehicle-law-search.pages.dev')&&location.hostname!=='vehicle-law-search.pages.dev'){document.title+=' | 開発版';document.querySelector('.brand small').textContent='開発版';const robots=document.createElement('meta');robots.name='robots';robots.content='noindex';document.head.append(robots)}
 const p=new URLSearchParams(location.search);$('q').value=(p.get('q')||'').slice(0,100);$('exact').checked=p.get('mode')==='exact';
 if([...$('type').options].some(o=>o.value===p.get('type')))$('type').value=p.get('type');
 updateClear();syncFilter();drawRecent();

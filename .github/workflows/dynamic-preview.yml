@@ -1,12 +1,10 @@
 name: Dynamic search preview
 on:
   push:
-    branches: [feature/dynamic-search-foundation]
+    branches: [feature/dynamic-search-foundation, main]
   pull_request:
     paths: ['lib/**','functions/**','scripts/**','test/**','migrations/**','data/**','docs/dynamic.html','docs/js/dynamic.mjs','docs/css/dynamic.css','.github/workflows/dynamic-preview.yml']
   workflow_dispatch:
-  schedule:
-    - cron: '23 20 * * *'
 permissions:
   contents: read
 jobs:
@@ -43,10 +41,11 @@ jobs:
         run: |
           python3 scripts/check_egov.py --out egov-review
           python3 scripts/verify_egov.py egov-review
+          python3 scripts/check_naltec.py --out egov-review/naltec.catalog.json
       - name: Validate official candidate search and staging locally
         run: |
           python3 scripts/seed.py --out /tmp/vehicle-seed.sql
-          python3 scripts/seed.py --laws egov-review/laws.candidate.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
+          python3 scripts/seed.py --laws egov-review/laws.candidate.json --naltec egov-review/naltec.catalog.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
           cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
           SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
           node --test test/staging.test.mjs
