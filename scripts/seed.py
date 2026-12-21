@@ -35,7 +35,8 @@ def build(laws_file, out):
         assert re.fullmatch(r'[A-Z0-9]{15}',law['lawId']),law['lawId']
         law_id=official_id(law)
         if law_id!=law['lawId']:
-            warnings.append(f"{law['lawName']}: 旧法令ID {law['lawId']} を公式ID {law_id} に補正。既存本文は原典照合が必要。")
+            warnings.append(f"{law['lawName']}: 旧データ {len(law['articles'])}件を除外（法令ID {law['lawId']} と公式ID {law_id} の不一致）。")
+            continue
         articles=law['articles']
         assert articles
         counts=collections.Counter(a['articleNumber'] for a in articles)
@@ -69,7 +70,7 @@ def build(laws_file, out):
     else:
         warnings.append('e-Gov現行XMLからの抽出です。添付図表・施行履歴は原典をご確認ください。')
     ids=[r[0] for r in records]; assert len(ids)==len(set(ids)), 'duplicate record ID'
-    snap=hashlib.sha256(json.dumps(['schema2',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+    snap=hashlib.sha256(json.dumps(['schema3-quarantine',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
     f=out.open('w',encoding='utf-8')
     def emit(statement):
         if len(statement.encode())>99000: raise ValueError('SQL statement exceeds D1 limit')

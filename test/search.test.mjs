@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { handleApi,parseQuery,ftsCandidate,querySql } from '../lib/search-api.mjs';
+import { handleApi,parseQuery,ftsCandidate,querySql,displayTitle } from '../lib/search-api.mjs';
 
 const db=new DatabaseSync(':memory:');
 db.exec(readFileSync(process.env.SEED_SQL||'/tmp/vehicle-seed.sql','utf8'));
@@ -20,12 +20,12 @@ async function call(path,env={DB:bindDB}) {
 }
 const s=db.prepare('SELECT s.* FROM snapshots s JOIN active_snapshot a ON a.snapshot_id=s.id').get();
 const count=db.prepare('SELECT COUNT(*) n FROM documents WHERE snapshot_id=?').get(s.id).n;
-test('seed preserves all original records and FTS count',()=>{
+test('seed excludes misidentified ordinance and preserves remaining records',()=>{
   assert.equal(count,s.document_count);
-  assert.equal(count,1410); // Fixture = current repository snapshot
+  assert.equal(count,257); // Fixture = current repository snapshot
   assert.equal(db.prepare('SELECT COUNT(*) n FROM document_fts').get().n,count);
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance'").get().n,1153);
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance' AND source_url='https://laws.e-gov.go.jp/law/326M50000800067'").get().n,1153);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance'").get().n,0);
+  assert.ok(JSON.parse(s.warnings_json).some(w=>w.includes('1153件を除外')));
 });
 test('health and no binding',async()=>{
   assert.equal((await call('/api/health'))[0],200);
@@ -69,4 +69,29 @@ test('invalid input, SQL injection, and no hit safely',async()=>{
   assert.equal((await call('/api/search?q=zzzzzzzzzz'))[1].results.length,0);
   assert.equal((await call('/api/document?id=missing'))[0],404);
   assert.equal((await call('/api/missing'))[0],404);
+});
+
+test('curated title ranking, article references, exact mode and PDF heading',async()=>{
+  for(const [q,title] of [['マフラー','騒音防止装置'],['ヘッドライト','前照灯'],['最低地上高','最低地上高'],['第30条','騒音防止装置']]){
+    const [status,b]=await call('/api/search?q='+encodeURIComponent(q));
+    assert.equal(status,200,q);assert.ok(b.results.slice(0,3).some(r=>r.title.includes(title)),q);
+  }
+  const exact=parseQuery('マフラー',JSON.parse(s.synonyms_json),'exact');
+  assert.deepEqual(exact.groups,[[['マフラー']]]);
+  assert.ok(parseQuery('ヘッドライト高さ',JSON.parse(s.synonyms_json)).groups[0].length===2);
+  assert.equal(displayTitle({ref:'H031',kind:'standard',body:'第31条（排出ガスの発散防止装置）',title:'のでなければならない。'}),'（排出ガスの発散防止装置）');
+  assert.equal(displayTitle({ref:'H031',kind:'standard',body:'第30条（騒音防止装置）',title:'原題'}),'原題');
+});
+test('already deployed contaminated snapshot is blocked in both search and detail',async()=>{
+  const old='232cf50efacf76e5023b';
+  db.prepare('INSERT INTO snapshots VALUES(?,?,?,?,?,?)').run(old,s.law_date,s.pdf_date,1410,s.synonyms_json,JSON.stringify(['旧法令ID 329M50000002023']));
+  db.prepare("INSERT INTO documents(snapshot_id,id,kind,source_name,ref,title,body,search_text,search_title,search_keywords) VALUES(?,?,?,?,?,?,?,?,?,?)").run(old,'rogue','ordinance','誤収録','第1条','地方税','地方税','地方税','地方税','');
+  db.exec("INSERT INTO document_fts(rowid,search_text) SELECT rowid,search_text FROM documents WHERE id='rogue'");
+  db.prepare('UPDATE active_snapshot SET snapshot_id=? WHERE singleton=1').run(old);
+  try{
+    const [,health]=await call('/api/health');assert.deepEqual(health.excludedKinds,['ordinance']);assert.equal(health.searchableDocuments,257);
+    const [status,body]=await call('/api/search?q='+encodeURIComponent('地方税'));assert.equal(status,200);assert.equal(body.results.length,0);
+    assert.equal((await call('/api/document?id=rogue'))[0],404);
+  }finally{db.prepare('UPDATE active_snapshot SET snapshot_id=? WHERE singleton=1').run(s.id)}
+  assert.equal((await call('/api/document?id=rogue&snapshot='+old))[0],404);
 });

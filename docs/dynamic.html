@@ -1,39 +1,43 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>法令検索 | 動的検索プレビュー</title>
-  <link rel="stylesheet" href="css/dynamic.css">
-  <script type="module" src="js/dynamic.mjs"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#142f40">
+<title>自動車保安基準検索 | 開発版</title>
+<link rel="stylesheet" href="css/dynamic.css"><script type="module" src="js/dynamic.mjs"></script>
 </head>
 <body>
-  <header class="mast"><div class="wrap mast-inner"><div><span class="brand">VEHICLE LAW SEARCH</span><h1>自動車保安基準検索</h1></div><a class="legacy" href="./">従来の検索へ</a></div></header>
-  <main class="wrap">
-    <section class="search-panel" aria-labelledby="search-title">
-      <p class="eyebrow">開発版・動的検索</p>
-      <h2 id="search-title">調べたい基準を検索</h2>
-      <form id="search-form">
-        <label class="sr-only" for="q">検索キーワード</label>
-        <div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：ヘッドライトの高さ、車高、マフラー"><button type="submit">検索</button></div>
-        <div class="controls"><label for="type">資料の種類</label><select id="type" name="type">
-          <option value="all">すべて</option><option value="law">法律</option><option value="ordinance">省令（条文）</option>
-          <option value="standard">保安基準（PDF）</option><option value="detail">細目告示</option><option value="appendix">別添</option><option value="other">その他</option>
-        </select></div>
-      </form>
-      <div class="quick" aria-label="検索例"><span>検索例</span><button data-query="ヘッドライトの高さ">ヘッドライトの高さ</button><button data-query="車高">車高</button><button data-query="マフラー">マフラー</button><button data-query="ブレーキ">ブレーキ</button></div>
-      <p class="help">スペース区切りはAND、ORはどちらかの語。同義語にも対応します。</p>
-    </section>
-    <div id="status" class="status" role="status" aria-live="polite">検索データを確認しています…</div>
-    <details id="coverage" class="coverage" hidden><summary>収録データ・注意事項</summary><ul id="warnings"></ul></details>
-    <section aria-labelledby="result-heading">
-      <div class="result-head"><h2 id="result-heading">検索結果</h2><span id="result-count" aria-live="polite"></span></div>
-      <div id="interpreted" class="help" hidden></div>
-      <div id="results"></div>
-      <nav id="pagination" class="pagination" aria-label="検索結果のページ" hidden><button id="prev" type="button">前へ</button><span id="page-number"></span><button id="next" type="button">次へ</button></nav>
-    </section>
-    <footer>情報は参考です。適用条件・施行日・図表等は公式の原典で確認してください。<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener noreferrer">e-Gov法令検索</a></footer>
-  </main>
-  <dialog id="dialog"><div class="dialog-top"><h2 id="doc-title">資料詳細</h2><button id="close" type="button" aria-label="閉じる">閉じる</button></div><div id="doc-meta" class="help"></div><div id="doc-source"></div><p id="doc-note" class="note"></p><pre id="doc-body"></pre></dialog>
-</body>
-</html>
+<header class="mast"><div class="wrap mast-inner"><a href="./dynamic.html" class="brand"><span class="brand-mark" aria-hidden="true">基</span><span>自動車保安基準検索<small>開発版</small></span></a><a href="https://laws.e-gov.go.jp/law/326M50000800067" target="_blank" rel="noopener noreferrer" class="official">公式保安基準 ↗</a></div></header>
+<main class="wrap">
+<section class="search-panel" aria-labelledby="search-title">
+<h1 id="search-title">整備・検査の基準を調べる</h1>
+<p class="intro">部品名、日常の呼び方、条文番号で検索できます。</p>
+<form id="search-form">
+<label class="sr-only" for="q">検索キーワード</label>
+<div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：マフラー、ヘッドライト 高さ、第30条" enterkeyhint="search" autocomplete="off"><button id="clear" class="clear" type="button" aria-label="検索語をクリア" hidden>×</button><button class="submit" type="submit">検索</button></div>
+<div class="mode-row"><label><input type="checkbox" id="exact"> 入力語のみ（同義語を使わない）</label><details class="syntax"><summary>検索のヒント</summary><p>スペースでAND検索、ORでどちらかの語を検索。例：ヘッドライト 高さ、前照灯 OR 霧灯。質問文の一部にも対応します。条文番号は資料番号にも展開します。</p></details></div>
+</form>
+<div class="quick" aria-label="よく調べる項目"><span>よく調べる項目</span><button data-query="ヘッドライト 高さ">灯火・高さ</button><button data-query="最低地上高">最低地上高</button><button data-query="マフラー">マフラー</button><button data-query="タイヤ はみ出し">タイヤの突出</button><button data-query="シートベルト">シートベルト</button><button data-query="可視光線透過率">ガラス透過率</button></div>
+</section>
+<div id="status" class="status" role="status" aria-live="polite">収録データを確認しています…</div>
+<div id="quarantine" class="quarantine" hidden>旧省令データは誤収録が判明したため検索対象外です。<a href="https://laws.e-gov.go.jp/law/326M50000800067" target="_blank" rel="noopener noreferrer">e-Govの公式保安基準を確認 ↗</a></div>
+<div class="workspace">
+<aside class="side">
+<h2>資料で絞り込む</h2>
+<label class="sr-only" for="type">資料の種類</label>
+<select id="type" class="mobile-filter"><option value="all">すべての資料</option><option value="law">道路運送車両法</option><option value="ordinance">省令（条文）</option><option value="standard">保安基準（PDF）</option><option value="detail">細目告示</option><option value="appendix">別添</option><option value="other">その他資料</option></select>
+<div class="filters" aria-label="資料の種類"><button data-kind="all" aria-pressed="true">すべての資料</button><button data-kind="law" aria-pressed="false">道路運送車両法</button><button data-kind="ordinance" aria-pressed="false">省令（条文）</button><button data-kind="standard" aria-pressed="false">保安基準（PDF）</button><button data-kind="detail" aria-pressed="false">細目告示</button><button data-kind="appendix" aria-pressed="false">別添</button><button data-kind="other" aria-pressed="false">その他資料</button></div>
+<section id="recent-panel" hidden><div class="side-heading"><h2>最近の検索</h2><button id="clear-recent" type="button">消去</button></div><div id="recent"></div></section>
+<details id="coverage" class="coverage" hidden><summary>収録データと注意事項</summary><ul id="warnings"></ul></details>
+</aside>
+<section class="result-panel" aria-labelledby="result-heading">
+<div class="result-head"><h2 id="result-heading">検索結果</h2><span id="result-count" aria-live="polite"></span></div>
+<div id="interpreted" class="interpret" hidden></div>
+<div id="results" aria-busy="false"><div class="empty"><h3>調べたい項目を入力してください</h3><p>上の検索例からも検索できます。</p></div></div>
+<nav id="pagination" class="pagination" aria-label="検索結果のページ" hidden><button id="prev" type="button">← 前へ</button><span id="page-number"></span><button id="next" type="button">次へ →</button></nav>
+</section>
+</div>
+<footer>このサイトは参考資料の検索用です。車検の適合可否、適用条件、施行日、図表は公式資料を確認してください。<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener noreferrer">e-Gov法令検索 ↗</a></footer>
+</main>
+<dialog id="dialog" aria-labelledby="doc-title"><div class="dialog-top"><div><div id="doc-meta" class="meta"></div><h2 id="doc-title">資料詳細</h2></div><button id="close" type="button" aria-label="閉じる">×</button></div><div class="dialog-content"><div id="doc-source" class="source-row"></div><p id="doc-note" class="note"></p><pre id="doc-body"></pre></div></dialog>
+</body></html>

@@ -24,7 +24,7 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
     npx wrangler@4 d1 execute vehicle-law-search-preview --remote --file=seed.sql
     npx wrangler@4 d1 execute vehicle-law-search-preview --remote --command="SELECT s.id,s.document_count FROM snapshots s JOIN active_snapshot a ON a.snapshot_id=s.id"
 
-初回データは 1,410 件（法令 1,160 件、PDF 250 件）。最後の SELECT が 1 行返ることを確認。別のアカウント・本番 DB に投入しないこと。大量ファイルは D1 ダッシュボードのコンソールへ貼らず CLI を使用する。GitHub Actions の d1-seed artifact から seed.sql を取得してもよい。
+修正後の初回データは 257 件（法令 7 件、PDF 250 件）。旧 1,410 件の投入済み環境は API で誤った省令 1,153 件を除外するため、直ちに再投入する必要はない。最後の SELECT が 1 行返ることを確認。別のアカウント・本番 DB に投入しないこと。大量ファイルは D1 ダッシュボードのコンソールへ貼らず CLI を使用する。GitHub Actions の d1-seed artifact から seed.sql を取得してもよい。
 
 ## 3b. スマートフォンから GitHub Actions で初回投入
 - Cloudflare Dashboard の API Tokens でカスタムトークンを作成。権限は Account > D1 > Edit、自分の Cloudflare アカウントのみ、短い有効期限を設定。他の権限は追加しない。
@@ -35,9 +35,9 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
 初回投入の承認後は開発ブランチの Actions 実行結果（Import only preview database の SELECT）を確認し、成功後にプレビューの動作確認へ進む。
 
 ## 4. 確認
-- preview の /api/health が JSON で ok:true と document_count 相当の documents:1410 を返す。
+- preview の /api/health が JSON で ok:true と document_count 相当の documents:1410（旧投入済み環境）または 257（新規投入）を返し、searchableDocuments:257 を確認する。
 - /dynamic.html を開いてヘッドライト、車高、マフラー、ブレーキを検索。種類を変更して絞り込み、詳細を開いて原典リンクを確認。
-- 旧検索へ戻れること。無料枠超過・障害時はエラーと従来検索へのリンクを表示。
+- 無料枠超過・障害時はエラーと公式 e-Gov へのリンクを表示。誤った旧検索への誘導は行わない。
 - Cloudflare Dashboard で Workers/D1 の利用量（特に rows read / written）を確認する。
 
 ## 5. e-Gov 取得チェック
@@ -46,8 +46,8 @@ GitHub Actions の Dynamic search preview でテストおよび候補取得を�
 API v2 の改正履歴・施行日、細目告示 / 別添 / NALTEC の最新取得と自動公開は別実装・安全性検証が必要。現行 XML 候補からの反映も、条文・図表・附則・適用条件・改正の確認後に行う。自動公開はまだ有効にしない。
 
 ## 6. 現状の制約
-- 既存 laws.json は、道路運送車両法 7 条文、保安基準 1,153 レコード。同番号が重複するため、連番の複合 ID で全件保持。本文/附則等の文脈が元データにない項目は警告する。
-- 旧データの保安基準ID 329M50000002023 は e-Gov の正式な 326M50000800067 に補正。本文自体は変更せず、原典照合が必要。
+- 既存 laws.json は道路運送車両法 7 条文と誤収録の 1,153 レコード。後者は検索・詳細および新規 seed から除外する。
+- 旧データの法令ID 329M50000002023 は地方税法施行規則。正しい保安基準ID は 326M50000800067。ID の付け替えではなく公式 XML による置換と審査が必要。
 - PDF は保安基準 75 件、細目告示 175 件、うち 21 件は元抽出本文が途中まで。別添本文は未収録。PDF URL と原典への対応は正式公開前に要照合。
 - 検索は同義語・正規化・AND/OR・FTS5 trigram と短語の部分一致。自然文対応は限定的で、車検合否の判定はしない。
 - 複数スナップショットを保持し、投入最後に件数チェックで有効版を切替。古いスナップショットの定期削除は未実装。容量を監視し、レビュー済みのものだけ投入する。
