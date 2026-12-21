@@ -21,6 +21,7 @@ class Egov(unittest.TestCase):
         with self.assertRaises(AssertionError):parse(xml.replace(old['lawId'],'bad-id').encode(),old)
     def test_ref_and_text(self):
         self.assertEqual(article_ref('32_2_3'),'第32条の2の3')
+        self.assertEqual(article_ref('76_36:76_37'),'第76条の36〜第76条の37')
         with self.assertRaises(ValueError): article_ref('1_bad')
         self.assertEqual(text(ET.fromstring('<Sentence><Ruby>車<Rt>くるま</Rt></Ruby>両<Fig src="x"/></Sentence>')),'車両［図は原典参照］')
 if __name__=='__main__': unittest.main()

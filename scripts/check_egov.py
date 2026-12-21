@@ -45,10 +45,14 @@ def text(el):
     return visit(el).strip()
 
 def article_ref(num):
-    if not re.fullmatch(r'[1-9][0-9]*(?:_[1-9][0-9]*)*',num):
+    # The XML standard permits ranges (e.g. consecutive repealed articles).
+    parts=num.split(':')
+    if len(parts)>2 or any(not re.fullmatch(r'[1-9][0-9]*(?:_[1-9][0-9]*)*',p) for p in parts):
         raise ValueError('invalid Article Num: '+repr(num))
-    base,*sub=num.split('_')
-    return '第'+base+'条'+''.join('の'+n for n in sub)
+    def one(value):
+        base,*sub=value.split('_')
+        return '第'+base+'条'+''.join('の'+n for n in sub)
+    return '〜'.join(one(p) for p in parts)
 
 
 def parse(data, old):
