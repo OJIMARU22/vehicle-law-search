@@ -17,9 +17,16 @@ print(rows[0]['id'] if rows else '')
 PY
 )"
 CANDIDATE="$(python3 -c 'import json;print(json.load(open("/tmp/official-manifest.json"))["snapshot"])')"
-QUERY="$(python3 scripts/verify_d1.py "$MANIFEST")"
+QUERY="$(python3 scripts/verify_d1.py "$MANIFEST" | tr '\n' ' ')"
+query_remote() {
+  local sql="$1" result="$2"
+  if ! "$WRANGLER" d1 execute "$DB" --remote --command="$sql" --json > "$result"; then
+    cat "$result" >&2
+    return 1
+  fi
+}
 if [[ "$CURRENT" == "$CANDIDATE" ]]; then
-  "$WRANGLER" d1 execute "$DB" --remote --command="$QUERY" --json > /tmp/activated.json
+  query_remote "$QUERY" /tmp/activated.json
   python3 scripts/verify_d1.py "$MANIFEST" --check /tmp/activated.json --active
   echo "No content changes; D1 unchanged."
   exit 0
@@ -34,8 +41,8 @@ assert r and m['documents']>=r[0]['document_count']*0.90, 'suspicious reduction;
 PY
 fi
 "$WRANGLER" d1 execute "$DB" --remote --file=/tmp/official-stage.sql --yes
-"$WRANGLER" d1 execute "$DB" --remote --command="$QUERY" --json > /tmp/staged.json
+query_remote "$QUERY" /tmp/staged.json
 python3 scripts/verify_d1.py "$MANIFEST" --check /tmp/staged.json
 "$WRANGLER" d1 execute "$DB" --remote --file=/tmp/official-activate.sql --yes
-"$WRANGLER" d1 execute "$DB" --remote --command="$QUERY" --json > /tmp/activated.json
+query_remote "$QUERY" /tmp/activated.json
 python3 scripts/verify_d1.py "$MANIFEST" --check /tmp/activated.json --active
