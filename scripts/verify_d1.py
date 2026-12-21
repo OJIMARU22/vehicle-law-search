@@ -24,11 +24,11 @@ def query(m):
     (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND body<>'' AND search_text<>'') AS with_text,
     (SELECT COUNT(*) FROM document_fts f JOIN documents d ON f.rowid=d.rowid WHERE d.snapshot_id='{sid}') AS indexed,
     (SELECT json_group_object(kind,n) FROM (SELECT kind,COUNT(*) n FROM documents WHERE snapshot_id='{sid}' GROUP BY kind)) AS kinds,
-    (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND kind IN ('law','ordinance') AND NOT (
-       (kind='law' AND id LIKE 'law:326AC0000000185:%' AND source_url='https://laws.e-gov.go.jp/law/326AC0000000185') OR
-       (kind='ordinance' AND id LIKE 'law:326M50000800067:%' AND source_url='https://laws.e-gov.go.jp/law/326M50000800067')
-    )) AS incorrect_laws,
-    (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND kind='inspection' AND NOT (id LIKE 'naltec:%' AND source_url LIKE 'https://www.naltec.go.jp/publication/regulation/%.pdf')) AS incorrect_inspection,
+    (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND kind IN ('law','ordinance') AND (source_url IS NULL OR NOT (
+       (kind='law' AND substr(id,1,20)='law:326AC0000000185:' AND source_url='https://laws.e-gov.go.jp/law/326AC0000000185') OR
+       (kind='ordinance' AND substr(id,1,20)='law:326M50000800067:' AND source_url='https://laws.e-gov.go.jp/law/326M50000800067')
+    ))) AS incorrect_laws,
+    (SELECT COUNT(*) FROM documents WHERE snapshot_id='{sid}' AND kind='inspection' AND (source_url IS NULL OR NOT (substr(id,1,7)='naltec:' AND substr(source_url,1,48)='https://www.naltec.go.jp/publication/regulation/' AND lower(substr(source_url,-4))='.pdf'))) AS incorrect_inspection,
     (SELECT snapshot_id FROM active_snapshot WHERE singleton=1) AS active"""
 
 if __name__=='__main__':
