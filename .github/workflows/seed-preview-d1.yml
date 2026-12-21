@@ -1,0 +1,73 @@
+name: Verified D1 data updates
+on:
+  push:
+    branches: [feature/dynamic-search-foundation]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 20 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: vehicle-law-d1-import
+  cancel-in-progress: false
+jobs:
+  seed:
+    # Preview: explicit authorized import only. Main: scheduled or manual update only.
+    if: (github.ref == 'refs/heads/feature/dynamic-search-foundation' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[seed-official-preview]') || contains(github.event.head_commit.message, '[prepare-production]'))) || (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch and validate official source data and catalog
+        run: |
+          python3 scripts/check_egov.py --out egov-review
+          python3 scripts/verify_egov.py egov-review
+          python3 scripts/check_naltec.py --out egov-review/naltec.catalog.json
+          python3 scripts/seed.py --out /tmp/vehicle-seed.sql
+          python3 scripts/seed.py --laws egov-review/laws.candidate.json --naltec egov-review/naltec.catalog.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
+          cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
+          python3 -m unittest discover -s test -p 'test_*.py'
+          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
+          node --test test/staging.test.mjs
+      - name: Save source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-data-audit
+          path: |
+            egov-review/
+            /tmp/official-manifest.json
+          retention-days: 7
+      - name: Install Wrangler without Cloudflare credentials
+        run: npm install --prefix /tmp/vehicle-wrangler --no-audit --no-fund wrangler@4
+      - name: Verify and activate development database
+        if: github.ref == 'refs/heads/feature/dynamic-search-foundation'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/update_d1.sh vehicle-law-search-preview
+      - name: Prepare separately isolated production database
+        if: github.ref == 'refs/heads/feature/dynamic-search-foundation' && github.event_name == 'push' && contains(github.event.head_commit.message, '[prepare-production]')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 scripts/provision_d1.py
+          bash scripts/update_d1.sh vehicle-law-search-production
+      - name: Update existing production database after validation
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import tomllib
+          with open('wrangler.toml','rb') as f: conf=tomllib.load(f)
+          prod=conf['d1_databases'][0]; preview=conf['env']['preview']['d1_databases'][0]
+          assert prod['database_name']=='vehicle-law-search-production' and prod['database_id']!=preview['database_id']
+          PY
+          bash scripts/update_d1.sh vehicle-law-search-production

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="自動車の保安基準、細目告示、審査事務規程の資料を検索し、公式原典を確認できます。"><meta name="theme-color" content="#142f40">
+<title>自動車保安基準検索</title>
+<script>if(location.hostname.endsWith(".github.io"))location.replace("https://vehicle-law-search.pages.dev/"+location.search+location.hash)</script>
+<link rel="stylesheet" href="css/dynamic.css"><script type="module" src="js/dynamic.mjs"></script>
+</head>
+<body>
+<header class="mast"><div class="wrap mast-inner"><a href="./dynamic.html" class="brand"><span class="brand-mark" aria-hidden="true">基</span><span>自動車保安基準検索<small>法令・検査資料検索</small></span></a><a href="https://laws.e-gov.go.jp/law/326M50000800067" target="_blank" rel="noopener noreferrer" class="official">公式保安基準 ↗</a></div></header>
+<main class="wrap">
+<section class="search-panel" aria-labelledby="search-title">
+<h1 id="search-title">整備・検査の基準を調べる</h1>
+<p class="intro">部品名、日常の呼び方、条文番号で検索できます。</p>
+<form id="search-form">
+<label class="sr-only" for="q">検索キーワード</label>
+<div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：マフラー、ヘッドライト 高さ、第30条" enterkeyhint="search" autocomplete="off"><button id="clear" class="clear" type="button" aria-label="検索語をクリア" hidden>×</button><button class="submit" type="submit">検索</button></div>
+<div class="mode-row"><label><input type="checkbox" id="exact"> 入力語のみ（同義語を使わない）</label><details class="syntax"><summary>検索のヒント</summary><p>スペースでAND検索、ORでどちらかの語を検索。例：ヘッドライト 高さ、前照灯 OR 霧灯。質問文の一部にも対応します。条文番号は資料番号にも展開します。</p></details></div>
+</form>
+<div class="quick" aria-label="よく調べる項目"><span>よく調べる項目</span><button data-query="ヘッドライト 高さ">灯火・高さ</button><button data-query="最低地上高">最低地上高</button><button data-query="マフラー">マフラー</button><button data-query="タイヤ はみ出し">タイヤの突出</button><button data-query="シートベルト">シートベルト</button><button data-query="可視光線透過率">ガラス透過率</button></div>
+</section>
+<div id="status" class="status" role="status" aria-live="polite">収録データを確認しています…</div>
+<p class="interpret">審査事務規程は項目名・番号の検索と公式PDFへの案内です。資料の採録範囲や適用年月は原典で確認してください。</p>
+<div id="quarantine" class="quarantine" hidden>旧省令データは誤収録が判明したため検索対象外です。<a href="https://laws.e-gov.go.jp/law/326M50000800067" target="_blank" rel="noopener noreferrer">e-Govの公式保安基準を確認 ↗</a></div>
+<div class="workspace">
+<aside class="side">
+<h2>資料で絞り込む</h2>
+<label class="sr-only" for="type">資料の種類</label>
+<select id="type" class="mobile-filter"><option value="all">すべての資料</option><option value="law">道路運送車両法</option><option value="ordinance">省令（条文）</option><option value="standard">保安基準（PDF）</option><option value="detail">細目告示</option><option value="inspection">審査事務規程（リンク）</option><option value="appendix">別添</option><option value="other">その他資料</option></select>
+<div class="filters" aria-label="資料の種類"><button data-kind="all" aria-pressed="true">すべての資料</button><button data-kind="law" aria-pressed="false">道路運送車両法</button><button data-kind="ordinance" aria-pressed="false">省令（条文）</button><button data-kind="standard" aria-pressed="false">保安基準（PDF）</button><button data-kind="detail" aria-pressed="false">細目告示</button><button data-kind="inspection" aria-pressed="false">審査事務規程（リンク）</button><button data-kind="appendix" aria-pressed="false">別添</button><button data-kind="other" aria-pressed="false">その他資料</button></div>
+<section id="recent-panel" hidden><div class="side-heading"><h2>最近の検索</h2><button id="clear-recent" type="button">消去</button></div><div id="recent"></div></section>
+<details id="coverage" class="coverage" hidden><summary>収録データと注意事項</summary><ul id="warnings"></ul></details>
+</aside>
+<section class="result-panel" aria-labelledby="result-heading">
+<div class="result-head"><h2 id="result-heading">検索結果</h2><span id="result-count" aria-live="polite"></span></div>
+<div id="interpreted" class="interpret" hidden></div>
+<div id="results" aria-busy="false"><div class="empty"><h3>調べたい項目を入力してください</h3><p>上の検索例からも検索できます。</p></div></div>
+<nav id="pagination" class="pagination" aria-label="検索結果のページ" hidden><button id="prev" type="button">← 前へ</button><span id="page-number"></span><button id="next" type="button">次へ →</button></nav>
+</section>
+</div>
+<footer><a href="https://www.naltec.go.jp/publication/regulation/shinsajimukitei.html" target="_blank" rel="noopener noreferrer">自動車技術総合機構（NALTEC）Webサイト ↗</a> ・ <a href="https://www.mlit.go.jp/jidosha/jidosha_fr7_000007.html" target="_blank" rel="noopener noreferrer">国土交通省・関係基準一覧 ↗</a><br>このサイトは独立した非公式の参考資料検索サービスです。車検の適合可否、適用条件、施行日、図表は公式資料を確認してください。<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener noreferrer">e-Gov法令検索 ↗</a></footer>
+</main>
+<dialog id="dialog" aria-labelledby="doc-title"><div class="dialog-top"><div><div id="doc-meta" class="meta"></div><h2 id="doc-title">資料詳細</h2></div><button id="close" type="button" aria-label="閉じる">×</button></div><div class="dialog-content"><div id="doc-source" class="source-row"></div><p id="doc-note" class="note"></p><pre id="doc-body"></pre></div></dialog>
+</body></html>
