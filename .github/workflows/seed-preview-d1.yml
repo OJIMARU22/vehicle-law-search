@@ -10,10 +10,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   seed:
-    # Explicit approval required; no scheduled imports and no PR/fork event.
-    if: github.ref == 'refs/heads/feature/dynamic-search-foundation' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[seed-preview]'))
+    # Only explicit preview imports. No scheduled or PR/fork imports.
+    if: github.ref == 'refs/heads/feature/dynamic-search-foundation' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[seed-official-preview]'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,13 +21,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Generate and verify dataset
+      - name: Fetch and validate official candidate
         run: |
+          python3 scripts/check_egov.py --out egov-review
+          python3 scripts/verify_egov.py egov-review
           python3 scripts/seed.py --out /tmp/vehicle-seed.sql
-          node --test test/search.test.mjs
+          python3 scripts/seed.py --laws egov-review/laws.candidate.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
+          cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
+          python3 -m unittest discover -s test -p 'test_*.py'
+          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
+          node --test test/staging.test.mjs
+      - name: Save source audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-preview-audit
+          path: |
+            egov-review/
+            /tmp/official-manifest.json
+          retention-days: 7
       - name: Install Wrangler without Cloudflare credentials
         run: npm install --prefix /tmp/vehicle-wrangler --no-audit --no-fund wrangler@4
-      - name: Import only preview database
+      - name: Stage, verify, then activate only preview database
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -35,5 +49,12 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN is missing"; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "CLOUDFLARE_ACCOUNT_ID is missing"; exit 1; }
-          /tmp/vehicle-wrangler/node_modules/.bin/wrangler d1 execute vehicle-law-search-preview --remote --file=/tmp/vehicle-seed.sql --yes
-          /tmp/vehicle-wrangler/node_modules/.bin/wrangler d1 execute vehicle-law-search-preview --remote --command="SELECT s.id,s.document_count FROM snapshots s JOIN active_snapshot a ON a.snapshot_id=s.id" --json
+          WRANGLER=/tmp/vehicle-wrangler/node_modules/.bin/wrangler
+          DB=vehicle-law-search-preview
+          "$WRANGLER" d1 execute "$DB" --remote --file=/tmp/official-stage.sql --yes
+          QUERY="$(python3 scripts/verify_d1.py /tmp/official-manifest.json)"
+          "$WRANGLER" d1 execute "$DB" --remote --command="$QUERY" --json > /tmp/staged.json
+          python3 scripts/verify_d1.py /tmp/official-manifest.json --check /tmp/staged.json
+          "$WRANGLER" d1 execute "$DB" --remote --file=/tmp/official-activate.sql --yes
+          "$WRANGLER" d1 execute "$DB" --remote --command="$QUERY" --json > /tmp/activated.json
+          python3 scripts/verify_d1.py /tmp/official-manifest.json --check /tmp/activated.json --active

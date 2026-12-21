@@ -36,8 +36,21 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch official XML and create review report
-        run: python3 scripts/check_egov.py --out egov-review
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch official XML and validate source
+        run: |
+          python3 scripts/check_egov.py --out egov-review
+          python3 scripts/verify_egov.py egov-review
+      - name: Validate official candidate search and staging locally
+        run: |
+          python3 scripts/seed.py --out /tmp/vehicle-seed.sql
+          python3 scripts/seed.py --laws egov-review/laws.candidate.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
+          cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
+          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
+          node --test test/staging.test.mjs
+          cp /tmp/official-manifest.json egov-review/manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: egov-review

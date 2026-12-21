@@ -19,13 +19,35 @@ async function call(path,env={DB:bindDB}) {
   return [res.status,await res.json()];
 }
 const s=db.prepare('SELECT s.* FROM snapshots s JOIN active_snapshot a ON a.snapshot_id=s.id').get();
+const official=process.env.OFFICIAL_MANIFEST?JSON.parse(readFileSync(process.env.OFFICIAL_MANIFEST,'utf8')):null;
 const count=db.prepare('SELECT COUNT(*) n FROM documents WHERE snapshot_id=?').get(s.id).n;
 test('seed excludes misidentified ordinance and preserves remaining records',()=>{
   assert.equal(count,s.document_count);
-  assert.equal(count,257); // Fixture = current repository snapshot
+  assert.equal(count,official?.documents||257);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM document_fts').get().n,count);
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance'").get().n,0);
-  assert.ok(JSON.parse(s.warnings_json).some(w=>w.includes('1153件を除外')));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE kind='ordinance'").get().n,official?.kinds.ordinance||0);
+  if(official) {
+    assert.ok(official.kinds.law>=300&&official.kinds.ordinance>=150);
+    assert.equal(s.id,official.snapshot);
+    assert.ok(JSON.parse(s.warnings_json).some(w=>w.includes('e-Gov現行XML')));
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM documents WHERE id LIKE 'law:329M50000002023:%'").get().n,0);
+    const actual=Object.fromEntries(db.prepare('SELECT kind,COUNT(*) n FROM documents GROUP BY kind').all().map(r=>[r.kind,r.n]));
+    assert.deepEqual(actual,official.kinds);
+  } else assert.ok(JSON.parse(s.warnings_json).some(w=>w.includes('1153件を除外')));
+});
+test('official main articles are searchable by exact ref and source', {skip:!official},async()=>{
+  const [,health]=await call('/api/health');
+  assert.deepEqual(health.excludedKinds,[]);
+  assert.equal(health.searchableDocuments,official.documents);
+  for(const [q,ref,title] of [['第3条','第3条','最低地上高'],['第30条','第30条','騒音防止装置'],['前照灯','第32条','前照灯']]){
+    const [status,r]=await call('/api/search?type=ordinance&q='+encodeURIComponent(q));
+    assert.equal(status,200);
+    const hit=r.results.find(d=>d.ref===ref&&d.section==='本文'&&d.title.includes(title));
+    assert.ok(hit,q+' main hit');
+    const [st,d]=await call('/api/document?id='+encodeURIComponent(hit.id));
+    assert.equal(st,200);assert.equal(d.document.source_url,'https://laws.e-gov.go.jp/law/326M50000800067');
+    assert.ok(d.document.body.length>10);
+  }
 });
 test('health and no binding',async()=>{
   assert.equal((await call('/api/health'))[0],200);

@@ -29,13 +29,16 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
 ## 3b. スマートフォンから GitHub Actions で初回投入
 - Cloudflare Dashboard の API Tokens でカスタムトークンを作成。権限は Account > D1 > Edit、自分の Cloudflare アカウントのみ、短い有効期限を設定。他の権限は追加しない。
 - GitHub のリポジトリ Settings > Secrets and variables > Actions > New repository secret で `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を登録する。値をチャット、ソース、コミット、Issueに貼らない。
-- `Seed preview D1` は、開発ブランチに明示的な `[seed-preview]` コミットを入れた時だけ起動（default branchに含まれる場合は手動実行も可）。本番ブランチや他のDBに投入しない。秘密情報が未設定ならエラーで中止。
+- `Seed preview D1` は、開発ブランチに明示的な `[seed-official-preview]` コミットを入れた時だけ起動（default branchに含まれる場合は手動実行も可）。本番ブランチや他のDBに投入しない。秘密情報が未設定ならエラーで中止。
 - 投入後に Active Snapshot の件数とプレビュー /api/health を確認。初回投入だけならトークンをCloudflare側で失効させ、GitHub Secretsから削除するのがおすすめ。
 
 初回投入の承認後は開発ブランチの Actions 実行結果（Import only preview database の SELECT）を確認し、成功後にプレビューの動作確認へ進む。
 
+## 3c. 公式法令のプレビュー置換
+検証済みの公式XMLを使い、本文・附則条文を抽出して従来PDFと結合する。`scripts/verify_egov.py` が法令ID・本文数・主要条文・候補と保存XMLの一致を検証する。CIで検索テストと仮登録/切替テストを実施。D1は新スナップショットを仮登録し、件数・索引・法令IDを確認してから有効版を切り替える。本番には反映しない。明示実行のみで、定期の自動公開は行わない。旧スナップショットは保持される。公式XML・監査レポートは Actions artifact に保存。
+
 ## 4. 確認
-- preview の /api/health が JSON で ok:true と document_count 相当の documents:1410（旧投入済み環境）または 257（新規投入）を返し、searchableDocuments:257 を確認する。
+- preview の /api/health が JSON で ok:true と document_count 相当の documents:1410（旧投入済み環境）または 257（旧データ修正投入）を返し、searchableDocuments:257 を確認する。公式置換後は公式候補＋PDFの合計を返し、省令タブが選択できることを確認。
 - /dynamic.html を開いてヘッドライト、車高、マフラー、ブレーキを検索。種類を変更して絞り込み、詳細を開いて原典リンクを確認。
 - 無料枠超過・障害時はエラーと公式 e-Gov へのリンクを表示。誤った旧検索への誘導は行わない。
 - Cloudflare Dashboard で Workers/D1 の利用量（特に rows read / written）を確認する。
@@ -43,7 +46,7 @@ GitHub と Cloudflare の権限を持つ本人が実行。秘密鍵、APIトー�
 ## 5. e-Gov 取得チェック
 scripts/check_egov.py は公式 e-Gov 法令 API v1 の現行 XML から法令 ID、本文・附則を抽出し、XML・候補 JSON・基準との差分レポートを生成する。既存 DB や GitHub Pages を書き換えない。
 GitHub Actions の Dynamic search preview でテストおよび候補取得を実行する。schedule は main マージ後に毎日日本時間 05:23 頃に有効になる（GitHub の実行遅延あり）。候補は egov-review artifact。解析失敗時は公開データを維持。
-API v2 の改正履歴・施行日、細目告示 / 別添 / NALTEC の最新取得と自動公開は別実装・安全性検証が必要。現行 XML 候補からの反映も、条文・図表・附則・適用条件・改正の確認後に行う。自動公開はまだ有効にしない。
+API v2 の改正履歴・施行日、細目告示 / 別添 / NALTEC の最新取得と自動公開は別実装・安全性検証が必要。開発版では構造・主要条文・検索を検証してから明示的に投入する。図表・独立項の附則・別表・適用条件・改正履歴については原典照合を要し、正式公開はまだ行わない。
 
 ## 6. 現状の制約
 - 既存 laws.json は道路運送車両法 7 条文と誤収録の 1,153 レコード。後者は検索・詳細および新規 seed から除外する。

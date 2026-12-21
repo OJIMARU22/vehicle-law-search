@@ -22,7 +22,7 @@ def read(path): return json.loads(path.read_text(encoding='utf-8'))
 def shorturl(url):
     return url if isinstance(url,str) and re.fullmatch(r'https://(?:www\.)?mlit\.go\.jp/[^\s<>"\']+', url) else None
 
-def build(laws_file, out):
+def build(laws_file, out, activation_out=None, manifest_out=None):
     raw = {k: read(p) for k,p in {'laws':laws_file,'pdf':ROOT/'data/pdf_content.json',
         'meta':ROOT/'data/pdf_metadata.json','synonyms':ROOT/'data/synonyms.json'}.items()}
     records=[]; warnings=[]
@@ -46,12 +46,16 @@ def build(laws_file, out):
             section=a.get('section')
             duplicate=counts[ref]>1 and not section
             note='同番号の条文が複数あります。附則等の区別・適用関係は原典で確認してください。' if duplicate else None
+            if l.get('sourceKind')=='egov-v1-current-review':
+                note='e-Gov現行法令XMLの抽出テキストです。図表・改正履歴・適用条件は原典で確認してください。'
+                if section and section.startswith('附則'):
+                    note+=' 附則であり、本文とは適用関係が異なる場合があります。'
             # Source excerpt duplicates are kept, never overwritten.
             key=f"law:{law_id}:{ref}:{seen[ref]}"
             add(key,'law' if law['lawType']=='法律' else 'ordinance',law['lawName'],ref,a.get('title',''),a['content'],
                 'https://laws.e-gov.go.jp/law/'+law_id,law.get('sourceDate') or l.get('lastUpdated'),section,note)
         if any(v>1 for v in counts.values()):
-            warnings.append(f"{law['lawName']}: 同番号を含む条文 {len(articles)}件（番号の種類 {len(counts)}）。原典で本文・附則を確認。")
+            warnings.append(f"{law['lawName']}: 本文と附則などで同番号の条文があります。区分・改正法令番号を確認してください。")
     metadata={item['id']:item for key in ('details','appendices') for item in meta.get(key,[])}
     truncated=0
     for group,kind,label in [('standards','standard','保安基準（PDF）'),('details','detail','細目告示'),('appendices','appendix','別添'),('other','other','その他資料')]:
@@ -68,9 +72,13 @@ def build(laws_file, out):
     if not l.get('sourceKind'):
         warnings.append('既存の道路運送車両法は抜粋です。法令・PDFの収録データ日付は施行日ではありません。')
     else:
-        warnings.append('e-Gov現行XMLからの抽出です。添付図表・施行履歴は原典をご確認ください。')
+        warnings.append('e-Gov現行XMLの本文・条文形式の附則を抽出。条文形式でない附則・別表・添付図表・施行履歴は未収録または不完全です。原典をご確認ください。')
+        for law in l['laws']:
+            c=law.get('coverage',{})
+            if c:
+                warnings.append(f"{law['lawName']}: 本文 {c['mainArticles']}件、附則条文 {c['supplementArticles']}件。非収録の附則独立項 {c['standaloneParagraphsNotIndexed']}件、別表等 {c['attachmentsNotIndexed']}件。")
     ids=[r[0] for r in records]; assert len(ids)==len(set(ids)), 'duplicate record ID'
-    snap=hashlib.sha256(json.dumps(['schema3-quarantine',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
+    snap=hashlib.sha256(json.dumps(['schema4-official-preview',raw],ensure_ascii=False,sort_keys=True).encode()).hexdigest()[:20]
     f=out.open('w',encoding='utf-8')
     def emit(statement):
         if len(statement.encode())>99000: raise ValueError('SQL statement exceeds D1 limit')
@@ -101,16 +109,25 @@ def build(laws_file, out):
           json.dumps(raw['synonyms'],ensure_ascii=False),json.dumps(warnings,ensure_ascii=False)]
     emit(f"INSERT OR REPLACE INTO snapshots VALUES({','.join(map(sql,vals))})")
     # Guard activation by the expected record and indexed record counts.
-    emit(f"""INSERT INTO active_snapshot(singleton,snapshot_id)
+    activation=f"""INSERT INTO active_snapshot(singleton,snapshot_id)
     SELECT 1,{sql(snap)} WHERE (SELECT COUNT(*) FROM documents WHERE snapshot_id={sql(snap)} AND body<>'' AND search_text<>'')={len(records)}
     AND (SELECT COUNT(*) FROM document_fts JOIN documents d ON d.rowid=document_fts.rowid WHERE d.snapshot_id={sql(snap)})={len(records)}
-    ON CONFLICT(singleton) DO UPDATE SET snapshot_id=excluded.snapshot_id""")
+    ON CONFLICT(singleton) DO UPDATE SET snapshot_id=excluded.snapshot_id"""
+    if activation_out:
+        activation_out.write_text(activation+';\n',encoding='utf-8')
+    else:
+        emit(activation)
     f.close()
-    print(json.dumps({'snapshot':snap,'documents':len(records),'kinds':dict(collections.Counter(r[1] for r in records)),'warnings':warnings},ensure_ascii=False))
+    manifest={'snapshot':snap,'documents':len(records),'kinds':dict(collections.Counter(r[1] for r in records)),'warnings':warnings,'lawDate':l.get('lastUpdated')}
+    if manifest_out:
+        manifest_out.write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
+    print(json.dumps(manifest,ensure_ascii=False))
     return snap
 
 if __name__=='__main__':
     a=argparse.ArgumentParser()
     a.add_argument('--laws',type=Path,default=ROOT/'data/laws.json')
     a.add_argument('--out',type=Path,default=Path('seed.sql'))
-    args=a.parse_args(); build(args.laws,args.out)
+    a.add_argument('--activation-out',type=Path,help='Write activation separately; stage import leaves active data untouched')
+    a.add_argument('--manifest-out',type=Path)
+    args=a.parse_args(); build(args.laws,args.out,args.activation_out,args.manifest_out)
