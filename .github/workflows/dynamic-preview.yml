@@ -1,9 +1,9 @@
 name: Dynamic search preview
 on:
   push:
-    branches: [feature/dynamic-search-foundation, main]
+    branches: [feature/dynamic-search-foundation, feature/search-v2, main]
   pull_request:
-    paths: ['lib/**','functions/**','scripts/**','test/**','migrations/**','data/**','docs/dynamic.html','docs/js/dynamic.mjs','docs/css/dynamic.css','.github/workflows/dynamic-preview.yml']
+    paths: ['lib/**','functions/**','scripts/**','test/**','migrations/**','data/**','docs/index.html','docs/dynamic.html','docs/js/dynamic.mjs','docs/css/dynamic.css','.github/workflows/dynamic-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
         run: python3 scripts/seed.py --out /tmp/vehicle-seed.sql
       - name: Verify search and XML parsing
         run: |
-          node --test test/search.test.mjs
+          node --test test/search.test.mjs test/search-quality.test.mjs
           python3 -m unittest discover -s test -p 'test_*.py'
           node --check docs/js/dynamic.mjs
       - name: Downloadable D1 seed for authorized admin
@@ -47,7 +47,7 @@ jobs:
           python3 scripts/seed.py --out /tmp/vehicle-seed.sql
           python3 scripts/seed.py --laws egov-review/laws.candidate.json --naltec egov-review/naltec.catalog.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
           cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
-          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
+          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs test/search-quality.test.mjs
           node --test test/staging.test.mjs
           cp /tmp/official-manifest.json egov-review/manifest.json
       - uses: actions/upload-artifact@v4
