@@ -5,18 +5,18 @@
 <meta name="description" content="自動車の保安基準、細目告示、審査事務規程の資料を検索し、公式原典を確認できます。"><meta name="theme-color" content="#142f40">
 <title>自動車保安基準検索</title>
 <script>if(location.hostname.endsWith(".github.io"))location.replace("https://vehicle-law-search.pages.dev/"+location.search+location.hash)</script>
-<link rel="stylesheet" href="css/dynamic.css"><script type="module" src="js/dynamic.mjs"></script>
+<link rel="stylesheet" href="css/dynamic.css?v=2"><script type="module" src="js/dynamic.mjs?v=2"></script>
 </head>
 <body>
 <header class="mast"><div class="wrap mast-inner"><a href="./dynamic.html" class="brand"><span class="brand-mark" aria-hidden="true">基</span><span>自動車保安基準検索<small>法令・検査資料検索</small></span></a><a href="https://laws.e-gov.go.jp/law/326M50000800067" target="_blank" rel="noopener noreferrer" class="official">公式保安基準 ↗</a></div></header>
 <main class="wrap">
 <section class="search-panel" aria-labelledby="search-title">
 <h1 id="search-title">整備・検査の基準を調べる</h1>
-<p class="intro">部品名、日常の呼び方、条文番号で検索できます。</p>
+<p class="intro">部品名、整備現場の通称、質問文、条文番号で検索できます。</p>
 <form id="search-form">
 <label class="sr-only" for="q">検索キーワード</label>
-<div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：マフラー、ヘッドライト 高さ、第30条" enterkeyhint="search" autocomplete="off"><button id="clear" class="clear" type="button" aria-label="検索語をクリア" hidden>×</button><button class="submit" type="submit">検索</button></div>
-<div class="mode-row"><label><input type="checkbox" id="exact"> 入力語のみ（同義語を使わない）</label><details class="syntax"><summary>検索のヒント</summary><p>スペースでAND検索、ORでどちらかの語を検索。例：ヘッドライト 高さ、前照灯 OR 霧灯。質問文の一部にも対応します。条文番号は資料番号にも展開します。</p></details></div>
+<div class="search-row"><input id="q" name="q" maxlength="100" required placeholder="例：ヘッドライトの高さは何センチ？" enterkeyhint="search" autocomplete="off"><button id="clear" class="clear" type="button" aria-label="検索語をクリア" hidden>×</button><button class="submit" type="submit">検索</button></div>
+<div class="mode-row"><label><input type="checkbox" id="exact"> 入力語のみ（同義語を使わない）</label><details class="syntax"><summary>検索のヒント</summary><p>例：ハミタイ、ヘッドライトの高さは何センチ？、フロントガラスのスモークフィルム。スペースでAND検索、ORでどちらかの語を検索できます。条文番号は資料ごとに異なります。</p></details></div>
 </form>
 <div class="quick" aria-label="よく調べる項目"><span>よく調べる項目</span><button data-query="ヘッドライト 高さ">灯火・高さ</button><button data-query="最低地上高">最低地上高</button><button data-query="マフラー">マフラー</button><button data-query="タイヤ はみ出し">タイヤの突出</button><button data-query="シートベルト">シートベルト</button><button data-query="可視光線透過率">ガラス透過率</button></div>
 </section>
@@ -41,5 +41,5 @@
 </div>
 <footer><a href="https://www.naltec.go.jp/publication/regulation/shinsajimukitei.html" target="_blank" rel="noopener noreferrer">自動車技術総合機構（NALTEC）Webサイト ↗</a> ・ <a href="https://www.mlit.go.jp/jidosha/jidosha_fr7_000007.html" target="_blank" rel="noopener noreferrer">国土交通省・関係基準一覧 ↗</a><br>このサイトは独立した非公式の参考資料検索サービスです。車検の適合可否、適用条件、施行日、図表は公式資料を確認してください。<a href="https://laws.e-gov.go.jp/" target="_blank" rel="noopener noreferrer">e-Gov法令検索 ↗</a></footer>
 </main>
-<dialog id="dialog" aria-labelledby="doc-title"><div class="dialog-top"><div><div id="doc-meta" class="meta"></div><h2 id="doc-title">資料詳細</h2></div><button id="close" type="button" aria-label="閉じる">×</button></div><div class="dialog-content"><div id="doc-source" class="source-row"></div><p id="doc-note" class="note"></p><pre id="doc-body"></pre></div></dialog>
+<dialog id="dialog" aria-labelledby="doc-title"><div class="dialog-top"><div><div id="doc-meta" class="meta"></div><h2 id="doc-title">資料詳細</h2></div><button id="close" type="button" aria-label="閉じる">×</button></div><div class="dialog-content"><div id="doc-source" class="source-row"></div><p id="doc-note" class="note"></p><details id="doc-related" class="related-panel" hidden open><summary id="related-title">同じ主題の資料</summary><p>見出しが同じ主題の資料です。法的な適用関係・新旧関係を保証するものではありません。</p><div id="related-list"></div></details><pre id="doc-body"></pre></div></dialog>
 </body></html>

@@ -32,7 +32,7 @@ jobs:
           python3 scripts/seed.py --laws egov-review/laws.candidate.json --naltec egov-review/naltec.catalog.json --out /tmp/official-stage.sql --activation-out /tmp/official-activate.sql --manifest-out /tmp/official-manifest.json
           cat /tmp/official-stage.sql /tmp/official-activate.sql > /tmp/official-full.sql
           python3 -m unittest discover -s test -p 'test_*.py'
-          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs
+          SEED_SQL=/tmp/official-full.sql OFFICIAL_MANIFEST=/tmp/official-manifest.json node --test test/search.test.mjs test/search-quality.test.mjs
           node --test test/staging.test.mjs
       - name: Save source audit
         uses: actions/upload-artifact@v4

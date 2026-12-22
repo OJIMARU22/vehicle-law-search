@@ -43,7 +43,7 @@ function safeSource(url,parent){
 function empty(title,description){
   const box=el('div','empty');box.append(el('h3','',title),el('p','',description));$('results').replaceChildren(box);
 }
-function render(rows,snapshot,terms){
+function render(rows,snapshot,terms,suggestions=[]){
   $('results').replaceChildren();for(const r of rows){
     const card=el('article','result-card');const h=el('h3');highlight(h,r.ref+' '+(r.title||''),terms);
     const p=el('p');highlight(p,r.snippet,terms);
@@ -51,7 +51,13 @@ function render(rows,snapshot,terms){
     if(r.note)card.append(el('div','note',r.note));
     const actions=el('div','result-actions');const button=el('button','open-doc',r.kind==='inspection'?'資料情報を見る':'本文・詳細を読む');button.type='button';button.addEventListener('click',()=>openDetail(r,snapshot,terms));actions.append(button);safeSource(r.source_url,actions);card.append(actions);$('results').append(card);
   }
-  if(!rows.length)empty('該当資料が見つかりませんでした','別のキーワード、短い語句、または「すべての資料」でお試しください。未収録資料もあるため、基準が存在しないとは限りません。');
+  if(!rows.length){
+    empty('該当資料が見つかりませんでした','別のキーワード、短い語句、または「すべての資料」でお試しください。未収録資料もあるため、基準が存在しないとは限りません。');
+    if(suggestions.length){const box=el('div','suggestions');box.append(el('strong','','もしかして'));
+      for(const term of suggestions){const button=el('button','suggestion',term);button.type='button';button.addEventListener('click',()=>{$('q').value=term;updateClear();search()});box.append(button)}
+      $('results').firstElementChild?.append(box);
+    }
+  }
 }
 function recent(){
   try{return JSON.parse(localStorage.getItem('vehicle-search-recent-v1')||'[]').filter(x=>typeof x==='string').slice(0,5)}catch{return []}
@@ -77,27 +83,55 @@ async function search(page=1,restore=false){
   const url=new URL(location.href);url.search=params;history.replaceState({},'',url);
   try{
     const data=await get('search?'+params,state.controller.signal);
-    if(id!==state.request)return;meta(data);state.terms=data.terms||[];render(data.results,data.snapshot,state.terms);
+    if(id!==state.request)return;meta(data);state.terms=data.terms||[];render(data.results,data.snapshot,state.terms,data.suggestions||[]);
     const first=(page-1)*20+1,last=first+data.results.length-1;
     $('result-count').textContent=data.results.length?(page===1&&!data.hasMore?data.results.length+'件':first+'〜'+last+'件'+(data.hasMore?'・続きあり':'')):'0件';
-    const interpretation=(data.interpreted||[]).map(x=>'検索語：'+x);
-    for(const expansion of data.expanded||[]) interpretation.push(expansion.input+' → '+expansion.terms.join('、'));
-    if(interpretation.length){$('interpreted').textContent='検索範囲：'+interpretation.slice(0,6).join(' ｜ ');$('interpreted').hidden=false;}
+    const interpretation=[];
+    if(data.topics?.length)interpretation.push('主題：'+data.topics.join(' / '));
+    if(data.intents?.length)interpretation.push('知りたい内容：'+data.intents.join(' / '));
+    for(const x of data.interpreted||[])interpretation.push('検索語：'+x);
+    const info=$('interpreted');info.replaceChildren();
+    if(interpretation.length)info.append(el('div','intent-summary',interpretation.join(' ｜ ')));
+    if(data.expanded?.length){
+      const details=el('details','expansion');details.append(el('summary','','検索に使用した語を確認'));
+      for(const e of data.expanded){const weak=new Set(e.related||[]),direct=e.terms.filter(t=>!weak.has(t));
+        const line=el('div','expansion-line');line.append(el('strong','',e.input+' → '),document.createTextNode(direct.join('、')));
+        if(weak.size)line.append(el('span','weak-terms','関連語（低優先）：'+[...weak].join('、')));
+        details.append(line);
+      }info.append(details);
+    }
+    info.hidden=!info.childElementCount;
     $('pagination').hidden=page===1&&!data.hasMore;$('prev').disabled=page===1;$('next').disabled=!data.hasMore||page>=100;$('page-number').textContent=page+' ページ';
     if(page===1)remember(current.q);
   }catch(err){
     if(id!==state.request||err.name==='AbortError')return;status(err.message,true);empty('検索できませんでした','時間をおいて再度お試しください。公式保安基準は画面上部のリンクから確認できます。');
   }finally{if(id===state.request)$('results').setAttribute('aria-busy','false')}
 }
+function renderRelated(related,snapshot,terms){
+  const panel=$('doc-related'),list=$('related-list');list.replaceChildren();
+  const rows=related?.documents||[];
+  panel.hidden=!rows.length;if(!rows.length)return;
+  $('related-title').textContent='同じ主題の資料（'+rows.length+'件）';
+  for(const r of rows){
+    const row=el('div','related-row');
+    const button=el('button','related-button',r.ref+' '+r.title);button.type='button';
+    button.addEventListener('click',()=>openDetail(r,snapshot,terms));
+    const left=el('div','related-main');left.append(el('span','kind kind-'+r.kind,kindLabels[r.kind]||r.kind),button);
+    row.append(left);safeSource(r.source_url,row);list.append(row);
+  }
+}
 async function openDetail(r,snapshot,terms){
   const id=++state.detailRequest;state.detailController?.abort();state.detailController=new AbortController();
   $('doc-title').textContent=r.ref+' '+r.title;$('doc-meta').textContent=r.source_name;$('doc-source').replaceChildren();$('doc-note').textContent='';$('doc-body').textContent='本文を取得しています…';
-  $('dialog').showModal();
+  $('doc-related').hidden=true;$('related-list').replaceChildren();
+  if(!$('dialog').open)$('dialog').showModal();
   try{
     const data=await get('document?'+new URLSearchParams({id:r.id,snapshot}),state.detailController.signal);
     if(id!==state.detailRequest||!$('dialog').open)return;const d=data.document;
     $('doc-title').textContent=d.ref+' '+d.title;$('doc-meta').textContent=d.source_name+(d.section?' / '+d.section:'')+' ｜ 採録日 '+(d.source_date||'不明');
     safeSource(d.source_url,$('doc-source'));$('doc-note').textContent=d.note||'適用条件・施行日は公式資料で確認してください。';$('doc-body').replaceChildren();highlight($('doc-body'),d.body,terms);
+    renderRelated(data.related,snapshot,terms);
+    $('dialog').scrollTop=0;
   }catch(err){if(id===state.detailRequest&&err.name!=='AbortError')$('doc-body').textContent=err.message;}
 }
 $('search-form').addEventListener('submit',e=>{e.preventDefault();search()});
